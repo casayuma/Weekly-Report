@@ -270,6 +270,7 @@ body{font-family:var(--sans);background:var(--canvas);color:var(--ink);min-heigh
     <div><div class="sh"><div class="st">By Waiter</div><div class="sr"></div><div class="ss">tap a row</div></div><div class="tcard"><table class="dt"><thead><tr><th>Waiter</th><th class="r">Discounts</th><th class="r">Comps</th><th class="r">Voids</th><th class="r">Total</th></tr></thead><tbody id="ct-w"></tbody></table></div></div>
     <div><div class="sh"><div class="st">By Day</div><div class="sr"></div></div><div class="tcard"><table class="dt"><thead><tr><th>Day</th><th class="r">Discounts</th><th class="r">Comps</th><th class="r">Voids</th><th class="r">Total</th></tr></thead><tbody id="ct-d"></tbody></table></div></div>
   </div>
+  <div class="sec"><div class="sh"><div class="st">By Client / Group</div><div class="sr"></div><div class="ss">who receives them · tap a row</div></div><div class="tcard"><table class="dt"><thead><tr><th>Client / group</th><th class="r">Discounts</th><th class="r">Comps</th><th class="r">Voids</th><th class="r">Total</th></tr></thead><tbody id="ct-c"></tbody></table></div></div>
   <div class="sec"><div class="sh"><div class="st">Detail</div><div class="sr"></div><div class="ss" id="ct-f"></div></div>
     <div class="tcard"><table class="dt"><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Ticket</th><th>Table</th><th>Waiter</th><th>Guest/Client</th><th>Product</th><th class="r">Qty</th><th class="r">Net</th><th>Detail</th></tr></thead><tbody id="ct-b"></tbody></table></div></div>
 </div></div>
@@ -437,17 +438,17 @@ function tab(id, b) {
 }
 
 /* ===== CONTROL: descuentos, cortesías, voids (de grande a específico) ===== */
-var CT = { t: null, w: null };
-function ctSet(t, w) { CT.t = (t === undefined ? CT.t : t); CT.w = (w === undefined ? CT.w : w); renderCtl(); }
+var CT = { t: null, w: null, c: null };
+function ctSet(t, w, c) { CT.t = (t === undefined ? CT.t : t); CT.w = (w === undefined ? CT.w : w); CT.c = (c === undefined ? CT.c : c); renderCtl(); }
 function renderCtl() {
   var c = DATA.ctrl;
   var msg = !c ? 'No Poster control data yet.' : c.missing ? 'Tab POSTER_CONTROL not found in the Daily Report (run controlPosterUltimasSemanas there).' : c.empty ? 'Tab POSTER_CONTROL is empty (run controlPosterUltimasSemanas in the Daily Report).' :
     (!c.rows.length && !c.total) ? 'No discounts, voids or comps recorded for this week.' + (c.from && (DATA.week.start < c.from) ? ' Poster control data starts on ' + c.from + ' — run the backfill in the Daily Report to load earlier weeks.' : '') : '';
-  if (!c || c.missing || c.empty || (!c.rows.length && !c.total)) { $('ct-k').innerHTML = '<div class="warn">' + esc(msg) + '</div>'; ['ct-w', 'ct-d', 'ct-b'].forEach(function (i) { $(i).innerHTML = ''; }); $('ct-n').textContent = ''; $('ct-f').textContent = ''; return; }
+  if (!c || c.missing || c.empty || (!c.rows.length && !c.total)) { $('ct-k').innerHTML = '<div class="warn">' + esc(msg) + '</div>'; ['ct-w', 'ct-c', 'ct-d', 'ct-b'].forEach(function (i) { $(i).innerHTML = ''; }); $('ct-n').textContent = ''; $('ct-f').textContent = ''; return; }
   var LB = { 'Descuento': 'Discounts', 'Cortesía': 'Comps', 'Void ticket': 'Voided tickets', 'Void producto': 'Voided items' };
   var arrow = function (a, b) { if (!b) return ''; var p = (a - b) / b * 100; return (p > 0 ? '▲ ' : p < 0 ? '▼ ' : '') + Math.abs(Math.round(p)) + '% vs prev week'; };
   var pct = function (m) { return c.base ? (m / c.base * 100).toFixed(1) + '% of F&B' : ''; };
-  var k = '<div class="kpi dark' + (CT.t ? '' : ' sel') + '" style="cursor:pointer" onclick="ctSet(null,null)"><div class="kl">Total</div><div class="kv">' + mxn(c.total) + '</div><div class="km">' + pct(c.total) + (c.prevTotal ? ' · ' + arrow(c.total, c.prevTotal) : '') + '</div></div>';
+  var k = '<div class="kpi dark' + (CT.t ? '' : ' sel') + '" style="cursor:pointer" onclick="ctSet(null,null,null)"><div class="kl">Total</div><div class="kv">' + mxn(c.total) + '</div><div class="km">' + pct(c.total) + (c.prevTotal ? ' · ' + arrow(c.total, c.prevTotal) : '') + '</div></div>';
   c.tipos.forEach(function (t) {
     k += '<div class="kpi ca' + (CT.t === t ? ' sel' : '') + '" style="cursor:pointer' + (CT.t === t ? ';outline:2px solid var(--sand-dk)' : '') + '" onclick="ctSet(\'' + t + '\')"><div class="kl">' + LB[t] + '</div><div class="kv">' + mxn(c.cur[t].m) + '</div><div class="km">' + c.cur[t].n + ' · ' + pct(c.cur[t].m) + '</div><div class="km">' + arrow(c.cur[t].m, c.prev[t].m) + '</div></div>';
   });
@@ -459,9 +460,10 @@ function renderCtl() {
       '<td class="r">' + ((t['Void ticket'].m + t['Void producto'].m) ? mxn(t['Void ticket'].m + t['Void producto'].m) + ' <span class="sm">(' + (t['Void ticket'].n + t['Void producto'].n) + ')</span>' : '<span class="sm">—</span>') + '</td><td class="r b">' + mxn(tot(t)) + '</td></tr>';
   };
   $('ct-w').innerHTML = c.byW.map(function (x) { return line(x.w, x.t, CT.w === x.w, 'ctSet(undefined,' + JSON.stringify(x.w).replace(/"/g, '&quot;') + ')'); }).join('') || '<tr><td colspan="5" class="sm">No events</td></tr>';
+  $('ct-c').innerHTML = (c.byC || []).map(function (x) { return line(x.c, x.t, CT.c === x.c, 'ctSet(undefined,undefined,' + JSON.stringify(x.c).replace(/"/g, '&quot;') + ')'); }).join('') || '<tr><td colspan="5" class="sm">No events</td></tr>';
   $('ct-d').innerHTML = c.byD.map(function (x) { return line(fmtD(x.d, { weekday: 'short', day: 'numeric' }), x.t, false, 'ctSet()'); }).join('');
-  var rows = c.rows.filter(function (r) { return (!CT.t || r.t === CT.t) && (!CT.w || r.w === CT.w); });
-  $('ct-f').innerHTML = (CT.t ? LB[CT.t] : 'All') + (CT.w ? ' · ' + esc(CT.w) : '') + ((CT.t || CT.w) ? ' · <a href="#" onclick="ctSet(null,null);return false" style="color:inherit">clear</a>' : '');
+  var rows = c.rows.filter(function (r) { return (!CT.t || r.t === CT.t) && (!CT.w || r.w === CT.w) && (!CT.c || (r.c || '(no client group)') === CT.c); });
+  $('ct-f').innerHTML = (CT.t ? LB[CT.t] : 'All') + (CT.w ? ' · ' + esc(CT.w) : '') + (CT.c ? ' · ' + esc(CT.c) : '') + ((CT.t || CT.w || CT.c) ? ' · <a href="#" onclick="ctSet(null,null,null);return false" style="color:inherit">clear</a>' : '');
   $('ct-b').innerHTML = rows.map(function (r) {
     return '<tr><td>' + fmtD(r.d, { month: 'short', day: 'numeric' }) + '</td><td>' + esc(r.h) + '</td><td>' + esc(LB[r.t] || r.t) + '</td><td>' + esc(r.id) + '</td><td>' + esc(r.mesa) + '</td><td>' + esc(r.w) + '</td><td>' + esc(r.c) + '</td><td>' + esc(r.p) + '</td><td class="r">' + (r.q || '') + '</td><td class="r b">' + mxn(r.m) + '</td><td class="sm">' + esc(r.x) + (r.g ? ' · 🔑 manager' : '') + '</td></tr>';
   }).join('') || '<tr><td colspan="11" class="sm">No events</td></tr>';
