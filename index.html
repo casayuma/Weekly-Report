@@ -155,6 +155,7 @@ body{font-family:var(--sans);background:var(--canvas);color:var(--ink);min-heigh
   <button class="tbtn" data-t="occ">Occupancy</button>
   <button class="tbtn" data-t="well">Wellness &amp; Activities</button>
   <button class="tbtn" data-t="fb">F&amp;B</button>
+  <button class="tbtn" data-t="ctl">Control</button>
   <button class="tbtn" data-t="perf">vs Last Year &amp; Budget</button>
   <button class="tbtn" data-t="ota">Reviews</button>
   <button class="tbtn" data-t="pipe">Pipeline &amp; VIPs</button>
@@ -262,6 +263,16 @@ body{font-family:var(--sans);background:var(--canvas);color:var(--ink);min-heigh
 </div></div>
 
 <!-- PERFORMANCE -->
+<div class="panel" id="t-ctl"><div class="page">
+  <div class="sec"><div class="sh"><div class="st">Discounts · Voids · Comps</div><div class="sr"></div><div class="ss">Net of tax · Poster</div></div>
+    <div class="krow" id="ct-k"></div><div class="km" id="ct-n" style="margin-top:8px"></div></div>
+  <div class="sec two">
+    <div><div class="sh"><div class="st">By Waiter</div><div class="sr"></div><div class="ss">tap a row</div></div><div class="tcard"><table class="dt"><thead><tr><th>Waiter</th><th class="r">Discounts</th><th class="r">Comps</th><th class="r">Voids</th><th class="r">Total</th></tr></thead><tbody id="ct-w"></tbody></table></div></div>
+    <div><div class="sh"><div class="st">By Day</div><div class="sr"></div></div><div class="tcard"><table class="dt"><thead><tr><th>Day</th><th class="r">Discounts</th><th class="r">Comps</th><th class="r">Voids</th><th class="r">Total</th></tr></thead><tbody id="ct-d"></tbody></table></div></div>
+  </div>
+  <div class="sec"><div class="sh"><div class="st">Detail</div><div class="sr"></div><div class="ss" id="ct-f"></div></div>
+    <div class="tcard"><table class="dt"><thead><tr><th>Date</th><th>Time</th><th>Type</th><th>Ticket</th><th>Table</th><th>Waiter</th><th>Guest/Client</th><th>Product</th><th class="r">Qty</th><th class="r">Net</th><th>Detail</th></tr></thead><tbody id="ct-b"></tbody></table></div></div>
+</div></div>
 <div class="panel" id="t-perf"><div class="page">
   <div class="sec"><div class="sh"><div class="st" id="mtd-t">Month to Date</div><div class="sr"></div></div>
     <div class="krow">
@@ -416,13 +427,43 @@ function render() {
   $('nextBtn').style.visibility = d.week.start >= maxWeek() ? 'hidden' : 'visible';
   $('warnwrap').style.display = d.warnings.length ? 'block' : 'none';
   $('warn').innerHTML = d.warnings.map(esc).join('<br>');
-  renderOcc(); renderWell(); renderFB(); renderPerf(); renderManual(); initComments();
+  renderOcc(); renderWell(); renderFB(); renderCtl(); renderPerf(); renderManual(); initComments();
 }
 
 function tab(id, b) {
   document.querySelectorAll('.panel').forEach(function (p) { p.classList.remove('on'); });
   document.querySelectorAll('.tbtn').forEach(function (x) { x.classList.remove('on'); });
   $('t-' + id).classList.add('on'); b.classList.add('on');
+}
+
+/* ===== CONTROL: descuentos, cortesías, voids (de grande a específico) ===== */
+var CT = { t: null, w: null };
+function ctSet(t, w) { CT.t = (t === undefined ? CT.t : t); CT.w = (w === undefined ? CT.w : w); renderCtl(); }
+function renderCtl() {
+  var c = DATA.ctrl;
+  if (!c) { $('ct-k').innerHTML = '<div class="warn">No Poster control data for this week yet (tab POSTER_CONTROL in the Daily Report).</div>'; ['ct-w', 'ct-d', 'ct-b'].forEach(function (i) { $(i).innerHTML = ''; }); $('ct-n').textContent = ''; $('ct-f').textContent = ''; return; }
+  var LB = { 'Descuento': 'Discounts', 'Cortesía': 'Comps', 'Void ticket': 'Voided tickets', 'Void producto': 'Voided items' };
+  var arrow = function (a, b) { if (!b) return ''; var p = (a - b) / b * 100; return (p > 0 ? '▲ ' : p < 0 ? '▼ ' : '') + Math.abs(Math.round(p)) + '% vs prev week'; };
+  var pct = function (m) { return c.base ? (m / c.base * 100).toFixed(1) + '% of F&B' : ''; };
+  var k = '<div class="kpi dark' + (CT.t ? '' : ' sel') + '" style="cursor:pointer" onclick="ctSet(null,null)"><div class="kl">Total</div><div class="kv">' + mxn(c.total) + '</div><div class="km">' + pct(c.total) + (c.prevTotal ? ' · ' + arrow(c.total, c.prevTotal) : '') + '</div></div>';
+  c.tipos.forEach(function (t) {
+    k += '<div class="kpi ca' + (CT.t === t ? ' sel' : '') + '" style="cursor:pointer' + (CT.t === t ? ';outline:2px solid var(--sand-dk)' : '') + '" onclick="ctSet(\'' + t + '\')"><div class="kl">' + LB[t] + '</div><div class="kv">' + mxn(c.cur[t].m) + '</div><div class="km">' + c.cur[t].n + ' · ' + pct(c.cur[t].m) + '</div><div class="km">' + arrow(c.cur[t].m, c.prev[t].m) + '</div></div>';
+  });
+  $('ct-k').innerHTML = k;
+  var cell = function (o) { return '<td class="r">' + (o.m ? mxn(o.m) + ' <span class="sm">(' + o.n + ')</span>' : '<span class="sm">—</span>') + '</td>'; };
+  var tot = function (t) { return c.tipos.reduce(function (s, x) { return s + t[x].m; }, 0); };
+  var line = function (lab, t, on, js) {
+    return '<tr style="cursor:pointer' + (on ? ';font-weight:500' : '') + '" onclick="' + js + '"><td class="b">' + esc(lab) + '</td>' + cell(t['Descuento']) + cell(t['Cortesía']) +
+      '<td class="r">' + ((t['Void ticket'].m + t['Void producto'].m) ? mxn(t['Void ticket'].m + t['Void producto'].m) + ' <span class="sm">(' + (t['Void ticket'].n + t['Void producto'].n) + ')</span>' : '<span class="sm">—</span>') + '</td><td class="r b">' + mxn(tot(t)) + '</td></tr>';
+  };
+  $('ct-w').innerHTML = c.byW.map(function (x) { return line(x.w, x.t, CT.w === x.w, 'ctSet(undefined,' + JSON.stringify(x.w).replace(/"/g, '&quot;') + ')'); }).join('') || '<tr><td colspan="5" class="sm">No events</td></tr>';
+  $('ct-d').innerHTML = c.byD.map(function (x) { return line(fmtD(x.d, { weekday: 'short', day: 'numeric' }), x.t, false, 'ctSet()'); }).join('');
+  var rows = c.rows.filter(function (r) { return (!CT.t || r.t === CT.t) && (!CT.w || r.w === CT.w); });
+  $('ct-f').innerHTML = (CT.t ? LB[CT.t] : 'All') + (CT.w ? ' · ' + esc(CT.w) : '') + ((CT.t || CT.w) ? ' · <a href="#" onclick="ctSet(null,null);return false" style="color:inherit">clear</a>' : '');
+  $('ct-b').innerHTML = rows.map(function (r) {
+    return '<tr><td>' + fmtD(r.d, { month: 'short', day: 'numeric' }) + '</td><td>' + esc(r.h) + '</td><td>' + esc(LB[r.t] || r.t) + '</td><td>' + esc(r.id) + '</td><td>' + esc(r.mesa) + '</td><td>' + esc(r.w) + '</td><td>' + esc(r.c) + '</td><td>' + esc(r.p) + '</td><td class="r">' + (r.q || '') + '</td><td class="r b">' + mxn(r.m) + '</td><td class="sm">' + esc(r.x) + (r.g ? ' · 🔑 manager' : '') + '</td></tr>';
+  }).join('') || '<tr><td colspan="11" class="sm">No events</td></tr>';
+  $('ct-n').textContent = 'Comps = tickets or items at 100% or closed with no payment. Voided items = removed after being sent to the kitchen' + (c.corr ? ' (' + c.corr + ' more removed before the kitchen are not counted)' : '') + '. 🔑 = manager PIN used on the ticket.' + (c.truncated ? ' Showing first 600 rows.' : '');
 }
 
 /* ===== OCCUPANCY ===== */
