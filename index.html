@@ -441,7 +441,9 @@ var CT = { t: null, w: null };
 function ctSet(t, w) { CT.t = (t === undefined ? CT.t : t); CT.w = (w === undefined ? CT.w : w); renderCtl(); }
 function renderCtl() {
   var c = DATA.ctrl;
-  if (!c) { $('ct-k').innerHTML = '<div class="warn">No Poster control data for this week yet (tab POSTER_CONTROL in the Daily Report).</div>'; ['ct-w', 'ct-d', 'ct-b'].forEach(function (i) { $(i).innerHTML = ''; }); $('ct-n').textContent = ''; $('ct-f').textContent = ''; return; }
+  var msg = !c ? 'No Poster control data yet.' : c.missing ? 'Tab POSTER_CONTROL not found in the Daily Report (run controlPosterUltimasSemanas there).' : c.empty ? 'Tab POSTER_CONTROL is empty (run controlPosterUltimasSemanas in the Daily Report).' :
+    (!c.rows.length && !c.total) ? 'No discounts, voids or comps recorded for this week.' + (c.from && (DATA.week.start < c.from) ? ' Poster control data starts on ' + c.from + ' — run the backfill in the Daily Report to load earlier weeks.' : '') : '';
+  if (!c || c.missing || c.empty || (!c.rows.length && !c.total)) { $('ct-k').innerHTML = '<div class="warn">' + esc(msg) + '</div>'; ['ct-w', 'ct-d', 'ct-b'].forEach(function (i) { $(i).innerHTML = ''; }); $('ct-n').textContent = ''; $('ct-f').textContent = ''; return; }
   var LB = { 'Descuento': 'Discounts', 'Cortesía': 'Comps', 'Void ticket': 'Voided tickets', 'Void producto': 'Voided items' };
   var arrow = function (a, b) { if (!b) return ''; var p = (a - b) / b * 100; return (p > 0 ? '▲ ' : p < 0 ? '▼ ' : '') + Math.abs(Math.round(p)) + '% vs prev week'; };
   var pct = function (m) { return c.base ? (m / c.base * 100).toFixed(1) + '% of F&B' : ''; };
